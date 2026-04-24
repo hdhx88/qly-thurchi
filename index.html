@@ -1,0 +1,728 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, interactive-widget=resizes-content">
+    <title>THU CHI HD Pro</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body { font-family: -apple-system, system-ui, sans-serif; -webkit-tap-highlight-color: transparent; font-size: 18.72px; }
+        .active-tab { color: #1e40af; border-top: 4px solid #1e40af; background: #f8fafc; }
+        .hidden-section { display: none; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        input, select { border: 1px solid #e2e8f0 !important; font-size: 22px !important; border-radius: 25px !important; padding: 25px !important; outline: none; width: 100%; }
+        .card { background: white; padding: 25px; border-radius: 1.5rem; border: 1px solid #f1f5f9; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
+        .btn-main { background: #1e3a8a; color: white; padding: 22px; border-radius: 1rem; font-weight: font-extrabold; text-transform: uppercase; text-align: center; width: 100%; font-size: 22px; }
+        .sub-cat-tag { background: #f1f5f9; padding: 4px 10px; border-radius: 8px; font-size: 25px; margin-right: 4px; display: inline-block; }
+        #login-overlay { position: fixed; inset: 0; background: #1e3a8a; z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 25px; }
+   /* --- PHẦN MÃ MỚI THAY THẾ --- */
+
+/* Đưa các bảng nhập liệu ra giữa màn hình để bàn phím không đè mất */
+#modal, #transferModal { 
+    align-items: center !important; 
+    justify-content: center !important;
+    padding: 15px !important;
+}
+
+/* Cho phép nội dung bên trong tự cuộn nếu màn hình bị thu nhỏ */
+#modal > div, #transferModal > div {
+    max-height: 85vh !important; 
+    overflow-y: auto !important;
+    border-radius: 2.5rem !important; /* Bo góc đều toàn bộ */
+    margin-bottom: 0 !important;
+}
+
+/* Tự động ẩn thanh Menu dưới cùng khi bàn phím hiện (màn hình thấp) */
+@media (max-height: 550px) {
+    nav { 
+        display: none !important; 
+    }
+}
+
+/* Giảm kích thước chữ tiêu đề khi nhập trên màn hình nhỏ */
+@media (max-height: 600px) {
+    #tx_amount, #tf_amount {
+        font-size: 1.5rem !important;
+        padding-bottom: 5px !important;
+    }
+}
+ </style>
+</head>
+<body class="bg-slate-50 text-slate-900">
+
+    <div id="login-overlay">
+        <div class="bg-white p-8 rounded-[2.5rem] w-full max-w-sm shadow-2xl text-center">
+            <h2 class="text-3xl font-black text-blue-900 mb-6">HD-THU CHI LOGIN</h2>
+            <div class="space-y-4">
+                <input id="login_user" type="text" placeholder="Tên đăng nhập">
+                <input id="login_pass" type="password" placeholder="Mật khẩu">
+                <button onclick="handleLogin()" class="btn-main w-full py-4 mt-2">ĐĂNG NHẬP</button>
+            </div>
+            <p id="login_error" class="text-rose-500 mt-4 font-extrabold hidden text-sm">Thông tin không chính xác!</p>
+        </div>
+    </div>
+
+    <div id="app-content" class="hidden"> 
+        <div class="bg-blue-900 text-white p-6 rounded-b-[3rem] shadow-2xl sticky top-0 z-20">
+            <div class="flex justify-between items-center mb-2 text-[25px] font-extrabold opacity-60 uppercase">
+                <span>Tổng tài sản</span>
+                <span id="currentTime"></span>
+            </div>
+            <h1 id="totalNetWorth" class="text-4xl font-black mb-4 tracking-tight text-yellow-400">0đ</h1>
+            <div id="walletList" class="flex gap-2 overflow-x-auto pb-1 no-scrollbar"></div>
+        </div>
+
+        <main class="p-4 pb-32">
+            <section id="section-diary">
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="font-extrabold text-slate-400 text-[13px] uppercase italic">Lịch sử giao dịch</h3>
+                    <button onclick="openTransferModal()" class="text-[25px] bg-yellow-400 text-blue-900 font-extrabold px-4 py-2 rounded-full shadow">🔄 CHUYỂN TIỀN</button>
+                </div>
+                <div id="transactionList" class="space-y-3"></div>
+            </section>
+
+            <section id="section-invest" class="hidden-section space-y-4">
+                <div class="flex justify-between items-center">
+                    <h3 class="font-extrabold text-blue-900 text-lg italic underline">Danh mục đầu tư</h3>
+                    <button onclick="toggleElement('investForm')" class="bg-blue-900 text-white px-4 py-2 rounded-2xl font-extrabold text-[25px]">+ THÊM MỚI</button>
+                </div>
+                <div id="investForm" class="hidden card border-2 border-dashed border-blue-200 space-y-3">
+                    <input id="edit_inv_id" type="hidden"> <input id="inv_name" type="text" placeholder="Tên tài sản (Vàng, BTC...)">
+                    <div class="grid grid-cols-2 gap-2">
+                        <input id="inv_cost" type="text" placeholder="Số vốn" oninput="formatCurrency(this)">
+                        <select id="inv_wallet_src"></select>
+                    </div>
+                    <button onclick="saveInvestment()" class="btn-main">Xác nhận đầu tư</button>
+                </div>
+                <div id="investList" class="space-y-3"></div>
+            </section>
+
+            <section id="section-debt" class="hidden-section space-y-4">
+                <div class="flex justify-between items-center">
+                    <h3 class="font-extrabold text-blue-900 text-lg italic underline">Sổ nợ (Vay/Cho vay)</h3>
+                    <button onclick="toggleElement('debtForm')" class="bg-blue-900 text-white px-4 py-2 rounded-2xl font-extrabold text-[25px]">+ TẠO KHOẢN NỢ</button>
+                </div>
+                
+                <div id="debtForm" class="hidden card border-2 border-dashed border-blue-200 space-y-3">
+                    <input id="edit_debt_id" type="hidden"> <select id="debt_type">
+                        <option value="chovay">Tôi cho vay (Tài sản)</option>
+                        <option value="vay">Tôi đi vay (Khoản nợ)</option>
+                    </select>
+                    <input id="debt_person" type="text" placeholder="Tên đối tác (Ai vay/Cho ai vay?)">
+                    <div class="grid grid-cols-2 gap-2">
+                        <input id="debt_amount" type="text" placeholder="Số tiền" oninput="formatCurrency(this)">
+                        <select id="debt_wallet"></select>
+                    </div>
+                    <button onclick="saveDebt()" class="btn-main">Xác nhận ghi nợ</button>
+                </div>
+
+                <div id="debtList" class="space-y-3"></div>
+            </section>
+
+            <section id="section-report" class="hidden-section space-y-4">
+                <div class="card space-y-3">
+                    <div class="grid grid-cols-2 gap-2">
+                        <input type="date" id="filterFrom" onchange="renderReports()">
+                        <input type="date" id="filterTo" onchange="renderReports()">
+                    </div>
+                    <select id="filterReportType" onchange="renderReports()">
+                        <option value="all">Tất cả tài sản</option>
+                        <option value="expense">Chỉ Thu/Chi tiêu</option>
+                        <option value="invest">Chỉ Mua/Bán đầu tư</option>
+                    </select>
+                </div>
+                <div class="card"><div style="height: 250px;"><canvas id="chartMain"></canvas></div></div>
+                <div class="card">
+                    <p class="text-[25px] font-extrabold text-slate-400 uppercase mb-2">So sánh Thu - Chi</p>
+                    <div style="height: 200px;"><canvas id="chartBar"></canvas></div>
+                </div>
+                <div class="card"><div id="reportDetailList" class="space-y-2"></div></div>
+            </section>
+
+            <section id="section-settings" class="hidden-section space-y-6">
+                <div class="bg-blue-900 text-white p-6 rounded-[2rem] shadow-lg">
+                    <h3 class="font-extrabold mb-3 text-lg">☁️ Google Drive Sync</h3>
+                    <div class="flex gap-2">
+                        <button id="btnSaveDrive" onclick="exportToDrive()" class="flex-1 bg-yellow-400 text-blue-900 py-3 rounded-xl font-extrabold text-[25px]">SAO LƯU</button>
+                        <button id="btnLoadDrive" onclick="importFromDrive()" class="flex-1 bg-white/20 py-3 rounded-xl font-extrabold text-[25px]">KHÔI PHỤC</button>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="flex justify-between mb-3"><h3 class="font-extrabold">💳 Quản lý Ví</h3><button onclick="openWalletForm()" class="text-blue-500 font-extrabold">+ Thêm</button></div>
+                    <div id="walletForm" class="hidden space-y-2 mb-4 bg-slate-50 p-4 rounded-xl">
+                        <input id="w_id" type="hidden">
+                        <input id="w_name" type="text" placeholder="Tên ví">
+                        <input id="w_balance" type="text" placeholder="Số dư ban đầu" oninput="formatCurrency(this)">
+                        <div class="flex gap-2">
+                            <button onclick="saveWallet()" class="btn-main flex-1">Lưu</button>
+                            <button id="btnDelW" onclick="deleteWallet()" class="bg-rose-100 text-rose-600 px-4 rounded-xl font-extrabold hidden">Xóa</button>
+                        </div>
+                    </div>
+                    <div id="walletManageList" class="space-y-2"></div>
+                </div>
+
+                <div class="card">
+                    <div class="flex justify-between mb-3"><h3 class="font-extrabold">📂 Danh mục Thu/Chi</h3><button onclick="openCatForm()" class="text-blue-500 font-extrabold">+ Thêm</button></div>
+                    <div id="catForm" class="hidden space-y-3 mb-4 bg-slate-50 p-4 rounded-2xl">
+                        <input id="c_id" type="hidden">
+                        <input id="c_name" type="text" placeholder="Tên mục">
+                        <select id="c_type"><option value="chi">Loại: CHI</option><option value="thu">Loại: THU</option></select>
+                        <input id="c_subs" type="text" placeholder="Mục con (cách nhau bằng dấu phẩy)">
+                        <div class="flex gap-2">
+                            <button onclick="saveCategory()" class="btn-main flex-1">Lưu</button>
+                            <button id="btnDelC" onclick="deleteCategory()" class="bg-rose-100 text-rose-600 px-4 rounded-xl font-extrabold hidden">Xóa</button>
+                        </div>
+                    </div>
+                    <div id="categoryManageList" class="space-y-2"></div>
+                </div>
+            </section>
+        </main>
+
+        <nav class="fixed bottom-0 left-0 right-0 bg-white border-t flex justify-around items-center pb-8 pt-2 shadow-2xl z-30">
+            <button onclick="showTab('diary')" id="tab-diary" class="flex flex-col items-center p-2 active-tab w-[18%]"><span>📒</span><span class="text-[10px] font-extrabold">Nhật ký</span></button>
+            <button onclick="showTab('invest')" id="tab-invest" class="flex flex-col items-center p-2 text-slate-400 w-[18%]"><span>📈</span><span class="text-[10px] font-extrabold">Đầu tư</span></button>
+            <button onclick="openModalForNew()" class="bg-blue-900 text-white w-12 h-12 rounded-full flex items-center justify-center text-2xl shadow-xl -mt-8 border-4 border-white">+</button>
+            <button onclick="showTab('debt')" id="tab-debt" class="flex flex-col items-center p-2 text-slate-400 w-[18%]"><span>🤝</span><span class="text-[10px] font-extrabold">Sổ nợ</span></button>
+            <button onclick="showTab('report')" id="tab-report" class="flex flex-col items-center p-2 text-slate-400 w-[18%]"><span>📊</span><span class="text-[10px] font-extrabold">Báo cáo</span></button>
+            <button onclick="showTab('settings')" id="tab-settings" class="flex flex-col items-center p-2 text-slate-400 w-[18%]"><span>⚙️</span><span class="text-[10px] font-extrabold">Cài đặt</span></button>
+        </nav>
+    </div>
+
+        <div id="modal" class="fixed inset-0 bg-black/70 hidden z-50 flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-lg rounded-[2.5rem] p-6 space-y-4 max-h-[90vh] overflow-y-auto shadow-2xl">
+        <input id="edit_tx_id" type="hidden">
+        <div class="flex bg-slate-100 rounded-2xl p-1">
+            <button id="btnChi" onclick="setTxType('chi')" class="flex-1 py-3 rounded-xl bg-white shadow font-extrabold text-rose-600">CHI</button>
+            <button id="btnThu" onclick="setTxType('thu')" class="flex-1 py-3 rounded-xl font-extrabold text-slate-400">THU</button>
+        </div>
+        <input id="tx_amount" type="text" placeholder="0" oninput="formatCurrency(this)" class="text-3xl font-black text-blue-900 border-b-2 text-center w-full">
+        <div class="grid grid-cols-2 gap-3">
+            <div><p class="text-[10px] font-extrabold opacity-50 mb-1 ml-2">VÍ TIỀN</p><select id="selectWallet"></select></div>
+            <div><p class="text-[10px] font-extrabold opacity-50 mb-1 ml-2">DANH MỤC</p><select id="selectCat" onchange="renderSubCatDropdown()"></select></div>
+        </div>
+        <div id="subCatContainer" class="hidden"><p class="text-[10px] font-extrabold opacity-50 mb-1 ml-2">MỤC CON</p><select id="selectSubCat"></select></div>
+        <input id="tx_date" type="datetime-local" class="font-extrabold text-blue-800">
+        <input id="tx_note" type="text" placeholder="Ghi chú chi tiết...">
+        <div class="flex gap-2 pt-2">
+            <button id="btnDeleteTx" onclick="deleteTx()" class="flex-1 bg-rose-50 text-rose-600 font-extrabold rounded-xl hidden">XÓA</button>
+            <button onclick="toggleModal(false)" class="flex-1 font-extrabold text-slate-400 py-3">HỦY</button>
+            <button onclick="saveTx()" class="btn-main flex-[2]">GHI SỔ</button>
+        </div>
+    </div>
+</div>
+        <div id="transferModal" class="fixed inset-0 bg-black/70 hidden z-50 flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-lg rounded-[2.5rem] p-6 space-y-4 max-h-[90vh] overflow-y-auto shadow-2xl">
+        <h3 class="text-center font-black text-blue-900 text-lg">CHUYỂN TIỀN NỘI BỘ</h3>
+        <input id="tf_amount" type="text" placeholder="Số tiền" oninput="formatCurrency(this)" class="text-3xl font-black text-blue-900 border-b-2 text-center w-full">
+        <div class="grid grid-cols-2 gap-4">
+            <div><p class="text-[10px] font-extrabold opacity-50 ml-2">TỪ VÍ</p><select id="tf_from_wallet"></select></div>
+            <div><p class="text-[10px] font-extrabold opacity-50 ml-2">ĐẾN VÍ</p><select id="tf_to_wallet"></select></div>
+        </div>
+        <input id="tf_date" type="datetime-local" class="font-extrabold text-blue-800">
+        <input id="tf_note" type="text" placeholder="Ghi chú chuyển khoản...">
+        <div class="flex gap-2 pt-2">
+            <button onclick="toggleTransferModal(false)" class="flex-1 font-extrabold text-slate-400 py-3">HỦY</button>
+            <button onclick="executeTransfer()" class="btn-main flex-[2] bg-yellow-500 !text-blue-900">XÁC NHẬN</button>
+        </div>
+    </div>
+</div>
+
+    <div id="updateValModal" class="fixed inset-0 bg-black/70 hidden z-50 flex items-center justify-center p-6">
+        <div class="bg-white w-full rounded-[2.5rem] p-6 space-y-4">
+            <h3 id="modalTitle" class="font-extrabold text-lg text-blue-900">Cập nhật</h3>
+            <p id="targetInvName" class="font-extrabold text-slate-500"></p>
+            <input id="modalInputValue" type="text" oninput="formatCurrency(this)" class="w-full text-2xl font-black border-b-2">
+            <select id="modalWalletSel" class="hidden"></select>
+            <div class="flex gap-2">
+                <button onclick="closeModals()" class="flex-1 py-3 font-extrabold text-slate-400">HỦY</button>
+                <button id="modalConfirmBtn" class="flex-1 py-3 bg-blue-900 text-white rounded-xl font-extrabold">XÁC NHẬN</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- CẤU CẤU TRÚC DỮ LIỆU & KHỞI TẠO ---
+        const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzm08tkOk65Ulrm1ESeqvSybHoFzpgP59c_jn8oYpQ2Ts8TwlPcn8NdvzHy-cAxYaZo/exec";
+        let db = JSON.parse(localStorage.getItem('misa_final_db')) || {
+            wallets: [{id: 1, name: 'Tiền mặt', balance: 0}],
+            categories: [
+                {id: 1, name: 'Ăn uống', type: 'chi', subs: ['Sáng', 'Trưa', 'Tối']}, 
+                {id: 2, name: 'Lương', type: 'thu', subs: []}
+            ],
+            transactions: [],
+            investments: [],
+            loans: [] 
+        };
+        if (!db.loans) db.loans = [];
+
+        function saveDB() { localStorage.setItem('misa_final_db', JSON.stringify(db)); updateUI(); }
+
+        // --- LOGIN ---
+        function handleLogin() {
+            const user = document.getElementById('login_user').value;
+            const pass = document.getElementById('login_pass').value;
+            if(user === "haidang88" && pass === "dang2589") {
+                document.getElementById('login-overlay').style.display = 'none';
+                document.getElementById('app-content').classList.remove('hidden');
+                updateUI();
+            } else {
+                const err = document.getElementById('login_error');
+                err.classList.remove('hidden');
+                setTimeout(() => err.classList.add('hidden'), 2000);
+            }
+        }
+
+        // --- ĐỊNH DẠNG ---
+        function formatCurrency(input) {
+            let val = input.value.replace(/\D/g, "");
+            if (val === "") return;
+            input.value = Number(val).toLocaleString('vi-VN');
+        }
+        function parseMoney(str) { return Number(String(str).replace(/\./g, "")); }
+
+        // --- QUẢN LÝ GIAO DỊCH (NHẬT KÝ) ---
+        function openModalForNew() {
+            setTxType('chi');
+            document.getElementById('edit_tx_id').value = '';
+            document.getElementById('tx_amount').value = ''; 
+            document.getElementById('tx_note').value = '';   
+            document.getElementById('btnDeleteTx').classList.add('hidden');
+            const now = new Date();
+            now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+            document.getElementById('tx_date').value = now.toISOString().slice(0, 16);
+            toggleModal(true);
+        }
+
+        function openEditTx(id) {
+            const t = db.transactions.find(x => x.id === id);
+            if(!t) return;
+            setTxType(t.type);
+            document.getElementById('edit_tx_id').value = t.id;
+            document.getElementById('tx_amount').value = t.amount.toLocaleString('vi-VN');
+            document.getElementById('selectWallet').value = t.walletId;
+            document.getElementById('selectCat').value = t.categoryId;
+            renderSubCatDropdown();
+            document.getElementById('selectSubCat').value = t.subCatName || "";
+            document.getElementById('tx_note').value = t.note;
+            document.getElementById('tx_date').value = t.date.slice(0, 16);
+            document.getElementById('btnDeleteTx').classList.remove('hidden');
+            toggleModal(true);
+        }
+
+        function saveTx() {
+            const id = document.getElementById('edit_tx_id').value;
+            const amt = parseMoney(document.getElementById('tx_amount').value);
+            if(!amt) return;
+
+            const txData = {
+                id: id ? Number(id) : Date.now(),
+                amount: amt,
+                walletId: Number(document.getElementById('selectWallet').value),
+                categoryId: Number(document.getElementById('selectCat').value),
+                subCatName: document.getElementById('selectSubCat').value || null,
+                note: document.getElementById('tx_note').value,
+                type: currentTxType,
+                date: new Date(document.getElementById('tx_date').value).toISOString()
+            };
+
+            if(id) {
+                const idx = db.transactions.findIndex(t => t.id == id);
+                const oldTx = db.transactions[idx];
+                db.transactions[idx] = txData;
+                
+                // --- FIX: Đồng bộ Nhật ký sang Đầu tư/Vay nợ ---
+                db.investments.forEach(inv => {
+                    if(oldTx.note === "Đầu tư: " + inv.name) {
+                        inv.cost = amt;
+                        inv.name = txData.note.replace("Đầu tư: ", "");
+                    }
+                });
+                db.loans.forEach(loan => {
+                    const oldDebtNote = (loan.type === 'chovay' ? "Cho vay: " : "Vay từ: ") + loan.person;
+                    if(oldTx.note === oldDebtNote) {
+                        loan.amount = amt;
+                        loan.remaining = amt; 
+                        loan.person = txData.note.replace("Cho vay: ", "").replace("Vay từ: ", "");
+                    }
+                });
+            } else {
+                db.transactions.unshift(txData);
+            }
+            saveDB(); toggleModal(false);
+        }
+
+        function deleteTx() {
+            const id = Number(document.getElementById('edit_tx_id').value);
+            if(confirm("Xóa giao dịch này?")) {
+                db.transactions = db.transactions.filter(t => t.id !== id);
+                saveDB();
+                toggleModal(false);
+            }
+        }
+
+        // --- ĐẦU TƯ ---
+        function openEditInvest(id) {
+            const inv = db.investments.find(x => x.id === id);
+            document.getElementById('edit_inv_id').value = inv.id;
+            document.getElementById('inv_name').value = inv.name;
+            document.getElementById('inv_cost').value = inv.cost.toLocaleString('vi-VN');
+            document.getElementById('investForm').classList.remove('hidden');
+        }
+
+        function saveInvestment() {
+            const id = document.getElementById('edit_inv_id').value;
+            const name = document.getElementById('inv_name').value, cost = parseMoney(document.getElementById('inv_cost').value), wId = Number(document.getElementById('inv_wallet_src').value);
+            if(!name || !cost) return alert("Nhập đủ thông tin!");
+            
+            if(id) { // FIX: Chế độ Sửa
+                const inv = db.investments.find(x => x.id == id);
+                const tx = db.transactions.find(t => t.note === "Đầu tư: " + inv.name);
+                if(tx) { tx.amount = cost; tx.note = "Đầu tư: " + name; }
+                inv.name = name; inv.cost = cost;
+            } else { // Thêm mới
+                db.investments.push({ id: Date.now(), name, cost, currentValue: cost });
+                db.transactions.unshift({ id: Date.now()+1, amount: cost, walletId: wId, note: "Đầu tư: "+name, type: 'chi', date: new Date().toISOString(), categoryId: null });
+            }
+            
+            saveDB(); 
+            document.getElementById('investForm').classList.add('hidden');
+            document.getElementById('edit_inv_id').value = '';
+            document.getElementById('inv_name').value = ''; 
+            document.getElementById('inv_cost').value = '';
+        }
+
+        function openUpdateVal(id) {
+            const inv = db.investments.find(x => x.id === id);
+            if (!inv) return;
+            document.getElementById('modalTitle').innerText = "Cập nhật giá hiện tại";
+            document.getElementById('targetInvName').innerText = inv.name;
+            document.getElementById('modalInputValue').value = inv.currentValue.toLocaleString('vi-VN');
+            document.getElementById('modalWalletSel').classList.add('hidden');
+            document.getElementById('modalConfirmBtn').onclick = function() {
+                const newVal = parseMoney(document.getElementById('modalInputValue').value);
+                if (newVal < 0) return alert("Giá trị không hợp lệ");
+                inv.currentValue = newVal;
+                saveDB(); closeModals();
+            };
+            document.getElementById('updateValModal').classList.remove('hidden');
+        }
+
+        function openSellModal(id) {
+            const inv = db.investments.find(x => x.id === id);
+            if (!inv) return;
+            document.getElementById('modalTitle').innerText = "Bán tài sản (Chốt)";
+            document.getElementById('targetInvName').innerText = inv.name + " - Nhận tiền về ví:";
+            document.getElementById('modalInputValue').value = inv.currentValue.toLocaleString('vi-VN');
+            const wSel = document.getElementById('modalWalletSel');
+            wSel.classList.remove('hidden');
+            wSel.innerHTML = db.wallets.map(w => `<option value="${w.id}">${w.name}</option>`).join('');
+            document.getElementById('modalConfirmBtn').onclick = function() {
+                const sellPrice = parseMoney(document.getElementById('modalInputValue').value);
+                const wId = Number(wSel.value);
+                db.transactions.unshift({ id: Date.now(), amount: sellPrice, walletId: wId, note: "Bán đầu tư: " + inv.name, type: 'thu', date: new Date().toISOString(), categoryId: null });
+                db.investments = db.investments.filter(x => x.id !== id);
+                saveDB(); closeModals();
+            };
+            document.getElementById('updateValModal').classList.remove('hidden');
+        }
+
+        function deleteInvestment(id) {
+            if (confirm("Xóa khoản đầu tư này khỏi danh sách?")) {
+                db.investments = db.investments.filter(x => x.id !== id);
+                saveDB();
+            }
+        }
+
+        // --- SỔ NỢ (VAY/CHO VAY) ---
+        function openEditDebt(id) {
+            const loan = db.loans.find(x => x.id === id);
+            document.getElementById('edit_debt_id').value = loan.id;
+            document.getElementById('debt_type').value = loan.type;
+            document.getElementById('debt_person').value = loan.person;
+            document.getElementById('debt_amount').value = loan.amount.toLocaleString('vi-VN');
+            document.getElementById('debtForm').classList.remove('hidden');
+        }
+
+        function saveDebt() {
+            const id = document.getElementById('edit_debt_id').value;
+            const type = document.getElementById('debt_type').value;
+            const person = document.getElementById('debt_person').value.trim();
+            const amt = parseMoney(document.getElementById('debt_amount').value);
+            const wId = Number(document.getElementById('debt_wallet').value);
+
+            if (!person || !amt) return alert("Vui lòng nhập đủ thông tin!");
+
+            if(id) { // FIX: Chế độ Sửa
+                const loan = db.loans.find(x => x.id == id);
+                const oldNote = (loan.type === 'chovay' ? "Cho vay: " : "Vay từ: ") + loan.person;
+                const tx = db.transactions.find(t => t.note === oldNote);
+                if(tx) {
+                    tx.amount = amt;
+                    tx.note = (type === 'chovay' ? "Cho vay: " : "Vay từ: ") + person;
+                    tx.type = (type === 'chovay' ? 'chi' : 'thu');
+                }
+                loan.person = person; loan.type = type; loan.amount = amt; loan.remaining = amt;
+            } else { // Thêm mới
+                db.loans.push({ id: Date.now(), person, type, amount: amt, remaining: amt, date: new Date().toISOString() });
+                db.transactions.unshift({ id: Date.now() + 1, amount: amt, walletId: wId, note: (type === 'chovay' ? "Cho vay: " : "Vay từ: ") + person, type: (type === 'chovay' ? 'chi' : 'thu'), date: new Date().toISOString(), categoryId: null });
+            }
+
+            saveDB();
+            document.getElementById('debtForm').classList.add('hidden');
+            document.getElementById('edit_debt_id').value = '';
+            document.getElementById('debt_person').value = '';
+            document.getElementById('debt_amount').value = '';
+        }
+
+        function renderDebtList() {
+            const listContainer = document.getElementById('debtList');
+            if (!listContainer) return;
+            if (db.loans.length === 0) {
+                listContainer.innerHTML = `<p class="text-center text-slate-400 text-sm italic">Chưa có khoản nợ nào.</p>`;
+                return;
+            }
+            listContainer.innerHTML = db.loans.map(l => {
+                const isChoVay = l.type === 'chovay';
+                return `
+                <div class="card space-y-2 border-l-4 ${isChoVay ? 'border-emerald-500' : 'border-rose-500'}">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <p class="font-extrabold text-blue-900">${l.person}</p>
+                            <p class="text-[10px] font-extrabold uppercase ${isChoVay ? 'text-emerald-600' : 'text-rose-600'}">${isChoVay ? 'Tôi cho vay' : 'Tôi đi vay'}</p>
+                        </div>
+                        <div class="text-right">
+                            <p class="font-black text-lg">${l.remaining.toLocaleString()}đ</p>
+                            <p class="text-[10px] opacity-50 text-slate-500 font-extrabold">Gốc: ${l.amount.toLocaleString()}đ</p>
+                        </div>
+                    </div>
+                    <div class="flex gap-2 pt-2 border-t">
+                        <button onclick="updateLoanBalance(${l.id})" class="flex-1 py-3 bg-blue-50 text-blue-700 rounded-xl text-[11px] font-extrabold active:bg-blue-200">${isChoVay ? 'THU NỢ' : 'TRẢ NỢ'}</button>
+                        <button onclick="openEditDebt(${l.id})" class="text-blue-400 px-2">✎</button> <button onclick="deleteLoan(${l.id})" class="text-rose-300 px-2">✕</button>
+                    </div>
+                </div>`;
+            }).join('');
+        }
+
+        function updateLoanBalance(loanId) {
+            const loan = db.loans.find(l => l.id === loanId);
+            if (!loan) return;
+            const payAmt = prompt(`Nhập số tiền ${loan.type === 'chovay' ? 'thu hồi' : 'trả bớt'} (Còn lại: ${loan.remaining.toLocaleString()}đ):`);
+            if (payAmt === null) return;
+            const amt = parseMoney(payAmt);
+            if (!amt || amt <= 0 || amt > loan.remaining) return alert("Số tiền không hợp lệ!");
+            loan.remaining -= amt;
+            db.transactions.unshift({ id: Date.now(), amount: amt, walletId: db.wallets[0].id, note: (loan.type === 'chovay' ? "Thu hồi nợ: " : "Trả nợ cho: ") + loan.person, type: (loan.type === 'chovay' ? 'thu' : 'chi'), date: new Date().toISOString(), categoryId: null });
+            saveDB();
+        }
+
+        function deleteLoan(id) {
+            if (confirm("Xóa khoản nợ này khỏi sổ?")) {
+                db.loans = db.loans.filter(l => l.id !== id);
+                saveDB();
+            }
+        }
+
+        // --- CẬP NHẬT UI CHUNG ---
+        function updateUI() {
+            let wBal = {}; db.wallets.forEach(w => wBal[w.id] = Number(w.balance));
+            db.transactions.forEach(t => { if(wBal[t.walletId]!==undefined) wBal[t.walletId] += (t.type==='thu'?Number(t.amount):-Number(t.amount)); });
+
+            document.getElementById('walletList').innerHTML = db.wallets.map(w => `<div class="bg-white/10 p-3 rounded-2xl min-w-[125px] border border-white/20"><p class="text-[10px] opacity-60 uppercase">${w.name}</p><p class="font-extrabold text-sm">${(wBal[w.id]||0).toLocaleString()}đ</p></div>`).join('');
+            
+            let totalInv = 0;
+            document.getElementById('investList').innerHTML = db.investments.map(inv => {
+                totalInv += inv.currentValue;
+                const profit = inv.currentValue - inv.cost;
+                return `<div class="card space-y-3">
+                    <div class="flex justify-between"><div><p class="font-extrabold text-blue-900">${inv.name}</p><p class="text-[10px] opacity-50 font-extrabold uppercase">Vốn: ${inv.cost.toLocaleString()}đ</p></div>
+                    <div class="text-right"><p class="font-black">${inv.currentValue.toLocaleString()}đ</p><p class="text-[11px] font-extrabold ${profit>=0?'text-emerald-500':'text-rose-500'}">${profit>=0?'+':''}${profit.toLocaleString()}đ</p></div></div>
+                    <div class="flex gap-2 border-t pt-2"><button onclick="openUpdateVal(${inv.id})" class="flex-1 py-2 bg-slate-100 rounded-lg text-[10px] font-extrabold">GIÁ MỚI</button>
+                    <button onclick="openSellModal(${inv.id})" class="flex-1 py-2 bg-emerald-50 text-emerald-600 rounded-lg text-[10px] font-extrabold">CHỐT LỜI</button>
+                    <button onclick="openEditInvest(${inv.id})" class="text-blue-400">✎</button> <button onclick="deleteInvestment(${inv.id})" class="text-rose-300">✕</button></div></div>`;
+            }).join('');
+
+            document.getElementById('totalNetWorth').innerText = (Object.values(wBal).reduce((a,b)=>a+b,0) + totalInv).toLocaleString() + 'đ';
+            
+            document.getElementById('transactionList').innerHTML = db.transactions.slice(0, 30).map(t => {
+                const cat = db.categories.find(c => c.id === t.categoryId);
+                const displayCat = cat ? (t.subCatName ? `${cat.name} › ${t.subCatName}` : cat.name) : (t.note || "Giao dịch");
+                return `<div onclick="openEditTx(${t.id})" class="bg-white p-4 rounded-3xl flex justify-between items-center shadow-sm border border-transparent active:border-blue-500">
+                <div class="flex items-center gap-3"><div class="w-10 h-10 rounded-xl ${t.type==='thu'?'bg-emerald-50 text-emerald-600':'bg-rose-50 text-rose-600'} flex items-center justify-center font-extrabold text-[11px] uppercase">${t.type}</div>
+                <div><p class="font-extrabold text-sm">${displayCat}</p><p class="text-[10px] opacity-40 font-extrabold">${new Date(t.date).toLocaleString('vi-VN')}</p></div></div>
+                <p class="font-black ${t.type==='thu'?'text-emerald-600':'text-rose-600'}">${t.type==='thu'?'+':'-'}${Number(t.amount).toLocaleString()}đ</p></div>`}).join('');
+
+            document.getElementById('inv_wallet_src').innerHTML = db.wallets.map(w => `<option value="${w.id}">${w.name}</option>`).join('');
+            document.getElementById('debt_wallet').innerHTML = db.wallets.map(w => `<option value="${w.id}">${w.name}</option>`).join('');
+            document.getElementById('walletManageList').innerHTML = db.wallets.map(w => `<div onclick="openWalletForm(${w.id})" class="p-4 bg-slate-50 rounded-xl flex justify-between"><span>${w.name}</span><span class="text-blue-500 font-extrabold">Sửa</span></div>`).join('');
+            document.getElementById('categoryManageList').innerHTML = db.categories.map(c => `<div onclick="openCatForm(${c.id})" class="p-4 bg-white border rounded-xl"><div class="flex justify-between items-center mb-1"><span class="font-extrabold">${c.name} (${c.type.toUpperCase()})</span><span class="text-blue-500">Sửa</span></div><div class="flex flex-wrap gap-1">${(c.subs || []).map(s => `<span class="sub-cat-tag">${s}</span>`).join('')}</div></div>`).join('');
+            
+            renderDebtList();
+        }
+
+        // --- CÁC HÀM TIỆN ÍCH KHÁC ---
+        function setTxType(t) { currentTxType = t; document.getElementById('btnChi').className = t==='chi'?'flex-1 py-3 rounded-xl bg-white shadow font-extrabold text-rose-600':'flex-1 py-3 rounded-xl font-extrabold text-slate-400'; document.getElementById('btnThu').className = t==='thu'?'flex-1 py-3 rounded-xl bg-white shadow font-extrabold text-emerald-600':'flex-1 py-3 rounded-xl font-extrabold text-slate-400'; renderDropdowns(); }
+        function renderDropdowns() { 
+            document.getElementById('selectWallet').innerHTML = db.wallets.map(w=>`<option value="${w.id}">${w.name}</option>`).join(''); 
+            const filteredCats = db.categories.filter(c=>c.type===currentTxType);
+            document.getElementById('selectCat').innerHTML = filteredCats.map(c=>`<option value="${c.id}">${c.name}</option>`).join('');
+            renderSubCatDropdown();
+        }
+        function renderSubCatDropdown() {
+            const cId = Number(document.getElementById('selectCat').value);
+            const cat = db.categories.find(c => c.id === cId);
+            const subBox = document.getElementById('subCatContainer');
+            if(cat && cat.subs && cat.subs.length > 0) { subBox.classList.remove('hidden'); document.getElementById('selectSubCat').innerHTML = cat.subs.map(s => `<option value="${s}">${s}</option>`).join(''); } 
+            else { subBox.classList.add('hidden'); document.getElementById('selectSubCat').innerHTML = ''; }
+        }
+        function showTab(t) { 
+            document.querySelectorAll('main > section').forEach(s => s.classList.add('hidden-section')); 
+            const targetSection = document.getElementById(`section-${t}`);
+            if (targetSection) targetSection.classList.remove('hidden-section'); 
+            document.querySelectorAll('nav button').forEach(b => b.classList.remove('active-tab')); 
+            const targetTab = document.getElementById(`tab-${t}`);
+            if (targetTab) targetTab.classList.add('active-tab'); 
+            if (t === 'report') { resetFilters(); } 
+        }
+        function toggleModal(s) { document.getElementById('modal').classList.toggle('hidden', !s); if(!s) { document.getElementById('tx_amount').value=''; document.getElementById('tx_note').value=''; } }
+        function toggleTransferModal(s) { document.getElementById('transferModal').classList.toggle('hidden', !s); if(!s) document.getElementById('tf_amount').value=''; }
+        function resetFilters() { const n = new Date(); document.getElementById('filterFrom').value = new Date(n.getFullYear(), n.getMonth(), 1).toISOString().split('T')[0]; document.getElementById('filterTo').value = new Date(n.getFullYear(), n.getMonth()+1, 0).toISOString().split('T')[0]; renderReports(); }
+        
+        // Chuyển tiền nội bộ
+        function openTransferModal() {
+            const wHtml = db.wallets.map(w=>`<option value="${w.id}">${w.name}</option>`).join('');
+            document.getElementById('tf_from_wallet').innerHTML = wHtml;
+            document.getElementById('tf_to_wallet').innerHTML = wHtml;
+            const now = new Date();
+            now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+            document.getElementById('tf_date').value = now.toISOString().slice(0, 16);
+            document.getElementById('transferModal').classList.remove('hidden');
+        }
+        function executeTransfer() {
+            const amt = parseMoney(document.getElementById('tf_amount').value);
+            const fromId = Number(document.getElementById('tf_from_wallet').value);
+            const toId = Number(document.getElementById('tf_to_wallet').value);
+            const date = new Date(document.getElementById('tf_date').value).toISOString();
+            const note = document.getElementById('tf_note').value || "Chuyển khoản";
+            if(!amt || fromId === toId) return alert("Kiểm tra lại thông tin!");
+            db.transactions.unshift({ id: Date.now(), amount: amt, walletId: fromId, note: "Chuyển đi: " + note, type: 'chi', date: date, categoryId: null });
+            db.transactions.unshift({ id: Date.now() + 1, amount: amt, walletId: toId, note: "Nhận từ: " + note, type: 'thu', date: date, categoryId: null });
+            saveDB(); toggleTransferModal(false);
+        }
+
+        // --- QUẢN LÝ VÍ & DANH MỤC ---
+        function openWalletForm(id=null) { 
+            const w = id?db.wallets.find(x=>x.id==id):null; 
+            document.getElementById('w_id').value=w?w.id:''; 
+            document.getElementById('w_name').value=w?w.name:''; 
+            document.getElementById('w_balance').value=w?w.balance.toLocaleString('vi-VN'):''; 
+            document.getElementById('walletForm').classList.remove('hidden'); 
+            document.getElementById('btnDelW').classList.toggle('hidden', !id); 
+        }
+        function saveWallet() { 
+            const id = document.getElementById('w_id').value, n = document.getElementById('w_name').value, b = parseMoney(document.getElementById('w_balance').value); 
+            if(!n) return; 
+            if(id) db.wallets[db.wallets.findIndex(x=>x.id==id)] = {id:Number(id), name:n, balance:b}; 
+            else db.wallets.push({id:Date.now(), name:n, balance:b}); 
+            saveDB(); document.getElementById('walletForm').classList.add('hidden'); 
+        }
+        function deleteWallet() { if(db.wallets.length>1 && confirm("Xóa ví?")) { const id=Number(document.getElementById('w_id').value); db.wallets=db.wallets.filter(w=>w.id!==id); saveDB(); document.getElementById('walletForm').classList.add('hidden'); } }
+
+        function openCatForm(id=null) {
+            const c = id ? db.categories.find(x => x.id == id) : null;
+            document.getElementById('c_id').value = c ? c.id : '';
+            document.getElementById('c_name').value = c ? c.name : '';
+            document.getElementById('c_type').value = c ? c.type : 'chi';
+            document.getElementById('c_subs').value = c ? (c.subs || []).join(', ') : '';
+            document.getElementById('catForm').classList.remove('hidden');
+            document.getElementById('btnDelC').classList.toggle('hidden', !id);
+        }
+        function saveCategory() {
+            const id = document.getElementById('c_id').value, name = document.getElementById('c_name').value, type = document.getElementById('c_type').value, subsStr = document.getElementById('c_subs').value;
+            if(!name) return;
+            const subs = subsStr.split(',').map(s => s.trim()).filter(s => s !== '');
+            if(id) {
+                const idx = db.categories.findIndex(x => x.id == id);
+                db.categories[idx] = { ...db.categories[idx], name, type, subs };
+            } else {
+                db.categories.push({ id: Date.now(), name, type, subs });
+            }
+            saveDB(); document.getElementById('catForm').classList.add('hidden');
+        }
+        function deleteCategory() {
+            const id = Number(document.getElementById('c_id').value);
+            if(confirm("Xóa danh mục?")) { db.categories = db.categories.filter(c => c.id !== id); saveDB(); document.getElementById('catForm').classList.add('hidden'); }
+        }
+
+        // --- BÁO CÁO ---
+        let charts = {}, currentTxType = 'chi';
+        function renderReports() {
+            const from = document.getElementById('filterFrom').value, to = document.getElementById('filterTo').value, rType = document.getElementById('filterReportType').value;
+            let dataMap = {}, tThu = 0, tChi = 0;
+            db.transactions.forEach(t => {
+                const d = t.date.split('T')[0];
+                if((from && d < from) || (to && d > to)) return;
+                const isInv = t.note && (t.note.includes("Đầu tư:") || t.note.includes("Bán đầu tư:"));
+                if(rType==='expense' && isInv) return; if(rType==='invest' && !isInv) return;
+                const cat = db.categories.find(c => c.id === t.categoryId);
+                const catName = isInv ? "Đầu tư" : (cat ? cat.name : "Khác");
+                if(t.type==='thu') { tThu += Number(t.amount); } else { tChi += Number(t.amount); }
+                dataMap[catName] = (dataMap[catName]||0) + Number(t.amount);
+            });
+            if(charts.main) charts.main.destroy();
+            charts.main = new Chart(document.getElementById('chartMain'), { type: 'doughnut', data: { labels: Object.keys(dataMap), datasets: [{ data: Object.values(dataMap), backgroundColor: ['#1e3a8a','#fbbf24','#10b981','#ef4444','#8b5cf6','#06b6d4'] }] }, options: { maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } } } } });
+            if(charts.bar) charts.bar.destroy();
+            charts.bar = new Chart(document.getElementById('chartBar'), { type: 'bar', data: { labels: ['Thu nhập', 'Chi tiêu'], datasets: [{ label: 'Số tiền', data: [tThu, tChi], backgroundColor: ['#10b981', '#ef4444'], borderRadius: 8 }] }, options: { maintainAspectRatio: false, plugins: { legend: { display: false } } } });
+            document.getElementById('reportDetailList').innerHTML = `<div class="flex justify-between font-extrabold text-emerald-600 text-lg"><span>Tổng Thu</span><span>+${tThu.toLocaleString()}đ</span></div><div class="flex justify-between font-extrabold text-rose-600 text-lg mb-4"><span>Tổng Chi</span><span>-${tChi.toLocaleString()}đ</span></div>` + Object.entries(dataMap).map(([n, v]) => `<div class="flex justify-between border-b py-2"><span>${n}</span><span class="font-extrabold">${v.toLocaleString()}đ</span></div>`).join('');
+        }
+
+        function closeModals() { document.getElementById('updateValModal').classList.add('hidden'); }
+        function toggleElement(id) { document.getElementById(id).classList.toggle('hidden'); }
+        setInterval(() => { if(document.getElementById('currentTime')) document.getElementById('currentTime').innerText = new Date().toLocaleTimeString('vi-VN'); }, 1000);
+        
+        async function exportToDrive() {
+            const btn = document.getElementById('btnSaveDrive'); btn.innerText = "...";
+            try { await fetch(SCRIPT_URL, { method: 'POST', mode: 'no-cors', body: JSON.stringify(db) }); alert("Đã sao lưu!"); } 
+            catch (e) { alert("Lỗi kết nối"); } finally { btn.innerText = "SAO LƯU"; }
+        }
+        async function importFromDrive() {
+            const btn = document.getElementById('btnLoadDrive'); btn.innerText = "...";
+            try { const r = await fetch(SCRIPT_URL); const data = await r.json(); db = data; saveDB(); location.reload(); }
+            catch (e) { alert("Không tìm thấy bản lưu"); } finally { btn.innerText = "KHÔI PHỤC"; }
+        }
+
+        // Khởi tạo
+        window.onload = () => { if(localStorage.getItem('misa_final_db')) updateUI(); };
+// 1. Tự động cuộn đến ô Input khi được nhấn vào
+document.querySelectorAll('input, select, textarea').forEach(el => {
+    el.addEventListener('focus', (e) => {
+        setTimeout(() => {
+            e.target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }, 300); // Đợi 0.3s để bàn phím Android mở lên hoàn toàn
+    });
+});
+
+// 2. Fix lỗi giao diện bị đẩy lệch trên một số trình duyệt Android
+window.addEventListener('resize', () => {
+    if (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'SELECT') {
+        document.activeElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+});
+
+// 3. Đảm bảo các Modal luôn hiển thị đúng trọng tâm
+function fixModalPosition() {
+    const modals = ['modal', 'transferModal', 'updateValModal'];
+    modals.forEach(id => {
+        const el = document.getElementById(id);
+        if (el && !el.classList.contains('hidden')) {
+            el.style.display = 'flex';
+            el.style.alignItems = 'center';
+            el.style.justifyContent = 'center';
+        }
+    });
+}
+// Gọi hàm này mỗi khi mở modal bất kỳ    
+</script>
+</body>
+</html>
